@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>全星考核系統</title>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root{
+    --g:#3E9B74; --g-dark:#2E7A5A; --g-soft:#E8F4EE;
+    --ink:#1F2A27; --muted:#6B7772; --line:#E3E8E6; --bg:#F6F8F7;
+    --warn:#C2410C; --warn-soft:#FFF1E8; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+    font-size:16px;line-height:1.6;-webkit-text-size-adjust:100%}
+  main{max-width:640px;margin:0 auto;padding:16px 16px 120px}
+  header.top{background:var(--g);color:#fff;padding:18px 16px 16px}
+  header.top .inner{max-width:640px;margin:0 auto}
+  header.top .brand{font-weight:700;font-size:18px}
+  header.top .who{opacity:.9;font-size:14px}
+  .bar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}
+  .bar .inner{max-width:640px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px}
+  .bar .title{flex:1;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .link{background:none;border:0;color:var(--g-dark);font-size:15px;padding:6px 0;cursor:pointer}
+  .card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:0 0 14px}
+  .card h2{font-size:17px;margin:0 0 6px}
+  .card p{margin:4px 0;color:var(--muted);font-size:14px}
+  .btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:600;
+    background:var(--g);color:#fff;cursor:pointer;margin-top:12px}
+  .btn:disabled{opacity:.45}
+  .btn.ghost{background:#fff;color:var(--g-dark);border:1.5px solid var(--g)}
+  .btn.sm{display:inline-block;width:auto;padding:9px 16px;font-size:14px;margin:0}
+  .badge{display:inline-block;font-size:12px;padding:2px 10px;border-radius:999px;background:var(--g-soft);color:var(--g-dark);font-weight:600}
+  .badge.wait{background:#FFF7E0;color:#9A6B00}
+  .badge.done{background:#E6F0FF;color:#1D4ED8}
+  .badge.off{background:#EEF0EF;color:var(--muted)}
+  .period{font-size:13px;color:var(--muted);margin:0 0 12px}
+  label.f{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+  input.in,textarea.in{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:16px;font-family:inherit;background:#fff;color:var(--ink)}
+  input.in:focus,textarea.in:focus{outline:none;border-color:var(--g)}
+  textarea.in{min-height:170px;resize:vertical}
+  .err{color:var(--warn);font-size:14px;margin-top:10px}
+  .progress{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin:4px 0 0}
+  .progress i{display:block;height:100%;background:var(--g);transition:width .25s}
+  .meta{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+  .chip{display:inline-block;font-size:13px;font-weight:600;color:var(--g-dark);background:var(--g-soft);padding:3px 12px;border-radius:999px;margin:6px 0 10px}
+  .qtext{font-size:19px;font-weight:600;margin:4px 0 8px;line-height:1.5}
+  .hint{font-size:14px;color:var(--muted);background:var(--bg);border-radius:10px;padding:10px 12px;margin:0 0 14px}
+  .notice{font-size:14px;background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 12px;margin:0 0 14px}
+  .notice.ok{background:var(--g-soft);color:var(--g-dark)}
+  .scale{display:grid;gap:8px;grid-template-columns:repeat(6,1fr)}
+  .scale.five{grid-template-columns:repeat(5,1fr)}
+  .scale button{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:12px 0;font-size:17px;font-weight:600;color:var(--ink);cursor:pointer}
+  .scale button.on{background:var(--g);border-color:var(--g);color:#fff}
+  .ends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px;gap:12px}
+  .navbtns{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+  .navbtns .inner{max-width:640px;margin:0 auto;display:flex;gap:10px}
+  .navbtns .btn{margin:0}
+  .savestate{font-size:12px;color:var(--muted);text-align:right;min-height:18px;margin-top:6px}
+  .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  .grid button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 0;font-size:14px;cursor:pointer}
+  .grid button.ok{background:var(--g-soft);border-color:var(--g);color:var(--g-dark);font-weight:600}
+  .grid button.cur{outline:2px solid var(--ink)}
+  .item{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px}
+  .item.click{cursor:pointer}
+  .item .n{font-weight:600}
+  .item .s{font-size:13px;color:var(--muted)}
+  .sec{font-size:15px;font-weight:700;margin:22px 0 10px;color:var(--g-dark)}
+  .qa{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+  .qa .q{font-size:14px;color:var(--muted)}
+  .qa .a{margin-top:4px;white-space:normal;word-break:break-word}
+  .qa .a.score{font-weight:700;font-size:18px;color:var(--g-dark)}
+  .center{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--muted)}
+  .spinner{width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--g);border-radius:50%;animation:spin 1s linear infinite;margin-bottom:12px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:rgba(31,42,39,.92);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:86%;text-align:center;z-index:30}
+  #toast.show{opacity:1}
+  #modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:flex-end;justify-content:center;z-index:20}
+  #modal.show{display:flex}
+  #modal .box{background:#fff;width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:20px 16px calc(16px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}
+  #modal h3{margin:0 0 8px;font-size:17px}
+  .row{display:flex;gap:10px}
+  .row .btn{margin-top:14px}
+</style>
+</head>
+<body>
+<div id="app"><div class="center"><div class="spinner"></div>載入中…</div></div>
+<div id="toast"></div>
+<div id="modal"><div class="box" id="modalBox"></div></div>
+
+<script>
+/* ======================= 設定 ======================= */
+const CONFIG = {
+  LIFF_ID: '2013098494-UnFWXUfU',
+  API_URL: 'https://script.google.com/macros/s/AKfycbzm0nl2SrPqD1haJk78GbHcg37Er_vX1-VSkKZMwXUpx-15PwGHfmZVeSHb5ThZCsF7/exec'
+};
+
+/* ======================= 共用工具 ======================= */
+const $app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nl = s => esc(s).replace(/\n/g, '<br>');
+const isScale = q => q.min !== null && q.min !== undefined && q.max !== null && q.max !== undefined;
+const isAns = q => isScale(q) ? (q.value !== '' && q.value !== null && q.value !== undefined) : String(q.value || '').trim() !== '';
+
+function loading(msg){ $app.innerHTML = `<div class="center"><div class="spinner"></div>${esc(msg || '載入中…')}</div>`; window.scrollTo(0,0); }
+function fatal(msg){ $app.innerHTML = `<div class="center"><p>⚠️ ${esc(msg)}</p><button class="btn sm" onclick="location.reload()">重新整理</button></div>`; }
+let toastTimer;
+function toast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600); }
+function ask(title, msg, okText){
+  return new Promise(res => {
+    const m = document.getElementById('modal');
+    document.getElementById('modalBox').innerHTML =
+      `<h3>${esc(title)}</h3><p style="color:var(--muted);font-size:15px">${nl(msg)}</p>
+       <div class="row"><button class="btn ghost" id="mNo">取消</button><button class="btn" id="mYes">${esc(okText || '確定')}</button></div>`;
+    m.classList.add('show');
+    document.getElementById('mNo').onclick = () => { m.classList.remove('show'); res(false); };
+    document.getElementById('mYes').onclick = () => { m.classList.remove('show'); res(true); };
+  });
+}
+function closeModal(){ document.getElementById('modal').classList.remove('show'); }
+function badge(st){
+  const cls = {'已完成':'done','待主管評核':'wait','待總經理複核':'wait','作答中':'','未開始':'off','作廢':'off'}[st] ?? '';
+  return `<span class="badge ${cls}">${esc(st)}</span>`;
+}
+function bar(title, backFn){
+  return `<div class="bar"><div class="inner">${backFn ? `<button class="link" data-back>‹ 返回</button>` : ''}<div class="title">${esc(title)}</div></div></div>`;
+}
+function bindBack(fn, noWait){ const b = $app.querySelector('[data-back]'); if (b) b.onclick = async () => { if (noWait) { kick(); kickAnswers(); } else { loading('儲存中…'); await flush(); } fn(); }; }
+
+/* ======================= API ======================= */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function api(action, data, opts){
+  const body = JSON.stringify(Object.assign({ action, idToken: liff.getIDToken() }, data || {}));
+  const keepalive = !!(opts && opts.keepalive && body.length < 60000);
+  let res;
+  try { res = await fetch(CONFIG.API_URL, { method: 'POST', body, keepalive }); }
+  catch (e) { throw new Error('網路連線異常，請稍後再試'); }
+  const j = await res.json();
+  if (!j.ok) {
+    if (j.code === 'AUTH') {
+      const n = Number(sessionStorage.getItem('reauth') || 0);
+      if (n < 2) { sessionStorage.setItem('reauth', n + 1); if (liff.isInClient()) location.reload(); else liff.login({ redirectUri: location.href }); }
+    }
+    const e = new Error(j.error || '發生錯誤'); e.code = j.code; throw e;
+  }
+  sessionStorage.removeItem('reauth');
+  return j.data;
+}
+
+/* ---------- 員工問卷：批次背景存檔 ----------
+   點選分數立即存、文字停止輸入 1.2 秒後存；多題會合併成一次送出，不擋住換題。
+   失敗自動重試；送出問卷前一定等全部存完。 */
+const DIRTY = new Map();
+let saving = false, saveTimer = null;
+function setSave(t){ const el = document.getElementById('savestate'); if (el) el.textContent = t; }
+function saveLabel(){ return (saving || DIRTY.size || inflight) ? '儲存中…' : ''; }
+function markDirty(qid, value, delay){
+  DIRTY.set(qid, value);
+  clearTimeout(saveTimer);
+  setSave(delay ? '輸入中…' : '儲存中…');
+  saveTimer = setTimeout(() => runSave(), delay || 0);
+}
+async function runSave(keep){
+  if (saving || !DIRTY.size) return;
+  saving = true; clearTimeout(saveTimer);
+  try {
+    while (DIRTY.size) {
+      const items = [...DIRTY].map(([qid, value]) => ({ qid, value }));
+      DIRTY.clear(); setSave('儲存中…');
+      try { await api('saveAnswers', { items }, { keepalive: keep }); }
+      catch (e) {
+        try { await sleep(800); await api('saveAnswers', { items }); }
+        catch (e2) {
+          items.forEach(it => { if (!DIRTY.has(it.qid)) DIRTY.set(it.qid, it.value); });
+          setSave('⚠️ 儲存失敗，稍後自動重試');
+          saveTimer = setTimeout(() => runSave(), 6000);
+          return;
+        }
+      }
+    }
+    setSave('✓ 已自動儲存');
+  } finally { saving = false; }
+}
+function kickAnswers(keep){ clearTimeout(saveTimer); runSave(keep); }
+async function flushAnswers(){
+  clearTimeout(saveTimer);
+  for (let k = 0; k < 3; k++) {
+    while (saving) await sleep(120);
+    if (!DIRTY.size) return;
+    await runSave();
+  }
+  while (saving) await sleep(120);
+  if (DIRTY.size) throw new Error('部分答案尚未儲存成功，請確認網路後再試');
+}
+
+/* ---------- 主管評語、面談紀錄：背景存檔 ---------- */
+const pending = new Map();
+let chain = Promise.resolve();
+let inflight = 0;
+function enqueue(run){
+  inflight++; setSave('儲存中…');
+  chain = chain.then(async () => {
+    try { await run(); }
+    catch (e) { await sleep(1000); await run(); }
+  }).then(() => { inflight--; setSave(inflight ? '儲存中…' : '✓ 已自動儲存'); })
+    .catch(e => { inflight--; setSave('⚠️ 儲存失敗'); toast('儲存失敗：' + e.message); });
+  return chain;
+}
+function schedule(key, run, ms){
+  const p = pending.get(key); if (p) clearTimeout(p.timer);
+  setSave('輸入中…');
+  const timer = setTimeout(() => { pending.delete(key); enqueue(run); }, ms ?? 1200);
+  pending.set(key, { timer, run });
+}
+function kick(){
+  for (const [, p] of pending) { clearTimeout(p.timer); enqueue(p.run); }
+  pending.clear();
+}
+/** 等所有待存內容都存完（返回首頁、送出前使用） */
+async function flush(){
+  kick(); await chain;
+  try { await flushAnswers(); } catch (e) { toast(e.message); }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { kick(); kickAnswers(true); }
+});
+
+/* ======================= 啟動 ======================= */
+(async () => {
+  try {
+    if (CONFIG.API_URL.indexOf('https://') !== 0) return fatal('尚未設定 API 網址');
+    loading('連線 LINE 中…');
+    await liff.init({ liffId: CONFIG.LIFF_ID });
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+    await showHome();
+  } catch (e) { fatal(e.message || '初始化失敗'); }
+})();
+
+/* ======================= 首頁 ======================= */
+let ME = null;
+async function showHome(){
+  loading('讀取資料中…');
+  try { ME = await api('me'); } catch (e) { return fatal(e.message); }
+  if (!ME.bound) return showBind();
+  if (ME.qn && (!QN || QN.caseId !== ME.qn.caseId || !QN.editable)) QN = ME.qn;
+  const p = ME.period;
+  let h = `<header class="top"><div class="inner"><div class="brand">全星考核系統</div><div class="who">${esc(ME.name)}（${esc(ME.empId)}）</div></div></header><main>`;
+  if (!p) {
+    h += `<div class="card"><h2>目前問卷尚未開放</h2>
+          <p>${ME.next ? '下一期（' + esc(ME.next.code) + '）將於 <b>' + esc(ME.next.answerStart) + '</b> 開放填寫。' : '開放填寫時，「全星國際-小幫手」會通知你。'}</p>
+          <p>開放後，可以從小幫手的通知或選單直接進入填寫。</p></div>`;
+  } else {
+    h += `<div class="period">本期：${esc(p.code)}</div>`;
+    if (ME.mustFill) {
+      const s = ME.self, st = s.status;
+      h += `<div class="card"><h2>我的考核問卷 ${badge(st)}</h2>`;
+      if (st === '未開始' || st === '作答中') {
+        if (p.answerOpen) {
+          h += `<p>截止日：${esc(p.answerEnd)}${s.progress ? '　進度：' + esc(s.progress) : ''}</p><p>問卷分成幾個分節，每答一題都會自動儲存，可以分次完成。</p>
+                <button class="btn" id="goQ">${st === '未開始' ? '開始作答' : '繼續作答'}</button>`;
+        } else {
+          h += `<p>本期作答時間已於 ${esc(p.answerEnd)} 截止，如需補填請聯絡人資。</p>`;
+        }
+      } else {
+        h += s.mReady
+          ? `<p>你的問卷已送出，主管也已完成評核。</p><button class="btn" id="goQ">查看主管評核與我的回答</button>`
+          : `<p>你的問卷已送出，謝謝你的填寫！主管完成評核後，你可以在這裡查看結果。</p><button class="btn ghost" id="goQ">查看我的回答</button>`;
+      }
+      h += `</div>`;
+    }
+    if (ME.roles.mgr) {
+      h += `<div class="card"><h2>主管評核</h2><p>待評核：${ME.mgrTodo} 份${p.mgrEnd ? '　截止日：' + esc(p.mgrEnd) : ''}</p>
+            <button class="btn ${ME.mgrTodo ? '' : 'ghost'}" id="goMgr">查看部屬</button></div>`;
+    }
+    if (ME.roles.gm) {
+      h += `<div class="card"><h2>總經理複核與面談</h2><p>待複核：${ME.gmTodo} 份${p.gmEnd ? '　截止日：' + esc(p.gmEnd) : ''}</p>
+            <button class="btn ${ME.gmTodo ? '' : 'ghost'}" id="goGm">查看全員</button></div>`;
+    }
+  }
+  h += `</main>`;
+  $app.innerHTML = h; window.scrollTo(0,0);
+  const q = document.getElementById('goQ'); if (q) q.onclick = () => showQuestionnaire();
+  const m = document.getElementById('goMgr'); if (m) m.onclick = () => showMgrList();
+  const g = document.getElementById('goGm'); if (g) g.onclick = () => showGmList();
+}
+
+/* ======================= 綁定 ======================= */
+function showBind(){
+  $app.innerHTML = `<header class="top"><div class="inner"><div class="brand">全星考核系統</div><div class="who">首次使用：綁定員工身分</div></div></header>
+  <main><div class="card"><h2>綁定 LINE 帳號</h2><p>請輸入人資提供給你的員工編號與驗證碼。驗證碼只能使用一次。</p>
+    <label class="f">員工編號</label><input class="in" id="bEmp" placeholder="例如：AS002" autocapitalize="characters" autocomplete="off">
+    <label class="f">驗證碼</label><input class="in" id="bCode" inputmode="numeric" maxlength="6" placeholder="6 位數字" autocomplete="one-time-code">
+    <div class="err" id="bErr"></div>
+    <button class="btn" id="bGo">綁定</button></div></main>`;
+  document.getElementById('bGo').onclick = async () => {
+    const btn = document.getElementById('bGo'), err = document.getElementById('bErr');
+    const empId = document.getElementById('bEmp').value.trim(), code = document.getElementById('bCode').value.trim();
+    err.textContent = '';
+    if (!empId || !code) { err.textContent = '請填寫員工編號與驗證碼'; return; }
+    btn.disabled = true; btn.textContent = '綁定中…';
+    try { const r = await api('bind', { empId, code }); toast('綁定成功，' + r.name + '！'); showHome(); }
+    catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = '綁定'; }
+  };
+}
+
+/* ======================= 員工問卷（依評論類型分節） ======================= */
+let QN = null;
+function sectionsOf(qs){
+  const list = [];
+  qs.forEach((q, i) => {
+    let s = list.find(x => x.type === q.type);
+    if (!s) { s = { type: q.type, idx: [] }; list.push(s); }
+    s.idx.push(i);
+  });
+  return list;
+}
+async function showQuestionnaire(){
+  if (!QN || !QN.editable) {
+    loading();
+    try { QN = await api('getQuestionnaire'); } catch (e) { return fatal(e.message); }
+  }
+  if (!QN.editable) return showMyAnswers();
+  QN.sections = sectionsOf(QN.questions);
+  showSections();
+}
+function answeredCount(){ return QN.questions.filter(isAns).length; }
+function missingList(){ return QN.questions.map((q, i) => ({ q, i })).filter(o => !isAns(o.q)); }
+function secDone(s){ return s.idx.filter(i => isAns(QN.questions[i])).length; }
+
+/** 分節選單 */
+function showSections(){
+  const n = QN.questions.length, done = answeredCount();
+  let h = bar('考核問卷', true) + `<main>
+    <div class="meta"><span>截止日 ${esc(QN.answerEnd)}</span><span>全部已答 ${done}／${n}</span></div>
+    <div class="progress"><i style="width:${Math.round(done / n * 100)}%"></i></div>`;
+  if (QN.showMissing && done < n) h += `<div class="notice" style="margin-top:12px">還有 ${n - done} 題未作答，請完成標示「未完成」的分節後再送出。</div>`;
+  h += `<p class="period" style="margin-top:14px">請點選要填寫的分節。每一節都可以分次完成，答案會自動儲存。</p>`;
+  QN.sections.forEach((s, k) => {
+    const d = secDone(s), t = s.idx.length;
+    const st = d === t ? '<span class="badge done">已完成</span>'
+      : (QN.showMissing ? '<span class="badge wait">未完成</span>' : (d ? '<span class="badge wait">進行中</span>' : '<span class="badge off">未開始</span>'));
+    const who = s.type === '給主管的回饋' && QN.mgrName ? '・對象：' + esc(QN.mgrName) : '';
+    h += `<div class="item click" data-sec="${k}"><div><div class="n">${esc(s.type)}</div>
+          <div class="s">共 ${t} 題・已答 ${d} 題${who}</div></div><div>${st} ›</div></div>`;
+  });
+  h += `<div class="savestate" id="savestate">${saveLabel()}</div>
+        <button class="btn" id="sb" ${done < n ? 'style="opacity:.55"' : ''}>送出問卷</button></main>`;
+  $app.innerHTML = h; window.scrollTo(0,0);
+  bindBack(showHome);
+  $app.querySelectorAll('[data-sec]').forEach(el => el.onclick = () => openSection(Number(el.dataset.sec)));
+  document.getElementById('sb').onclick = submitQ;
+}
+function openSection(k, pos){
+  const s = QN.sections[k];
+  if (pos === undefined) { const f = s.idx.findIndex(i => !isAns(QN.questions[i])); pos = f < 0 ? 0 : f; }
+  QN.sec = k; QN.pos = pos;
+  renderQ();
+}
+
+/** 分節內一題一頁 */
+function renderQ(){
+  const s = QN.sections[QN.sec], pos = QN.pos, t = s.idx.length;
+  const q = QN.questions[s.idx[pos]], d = secDone(s);
+  let h = bar(s.type, true) + `<main>`;
+  h += `<div class="meta" id="secMeta"><span>第 ${pos + 1} 題／本節共 ${t} 題</span><span>本節已答 ${d}／${t}</span></div>
+        <div class="progress"><i id="secBar" style="width:${Math.round(d / t * 100)}%"></i></div>`;
+  if (QN.showMissing) {
+    const miss = s.idx.map((qi, p) => ({ qi, p })).filter(o => !isAns(QN.questions[o.qi]));
+    if (miss.length) h += `<div class="notice" style="margin-top:12px">本節還有 ${miss.length} 題未作答：${miss.map(o => '第 ' + (o.p + 1) + ' 題').join('、')}</div>`;
+  }
+  h += `<div class="chip">${esc(s.type)}</div>`;
+  if (q.type === '給主管的回饋' && pos === 0 && QN.mgrName) {
+    h += `<div class="notice ok">本節題目是針對你的直屬主管：${esc(QN.mgrName)}。你的直屬主管不會看到這部分的內容。</div>`;
+  }
+  h += `<div class="qtext">${esc(q.text)}</div>`;
+  if (q.hint) h += `<div class="hint">${nl(q.hint)}</div>`;
+  h += inputHtml(q, 'qin');
+  h += `<div class="savestate" id="savestate">${saveLabel()}</div>
+        <div style="text-align:center;margin-top:18px"><button class="link" id="ov">本節題目總覽</button></div></main>
+        <div class="navbtns"><div class="inner">
+          <button class="btn ghost" id="pv" ${pos === 0 ? 'disabled' : ''}>上一題</button>
+          ${pos < t - 1 ? `<button class="btn" id="nx">下一題</button>` : `<button class="btn" id="fin">完成本節</button>`}
+        </div></div>`;
+  $app.innerHTML = h; window.scrollTo(0,0);
+  bindBack(showSections, true);
+  wireInput(q, 'qin', v => { q.value = v; },
+    () => markDirty(q.id, q.value, 0),
+    () => markDirty(q.id, q.value, 1200));
+  document.getElementById('pv').onclick = () => goQ(pos - 1);
+  const nx = document.getElementById('nx'); if (nx) nx.onclick = () => goQ(pos + 1);
+  const fin = document.getElementById('fin'); if (fin) fin.onclick = () => {
+    kickAnswers();
+    const left = t - secDone(s);
+    if (left) toast('本節還有 ' + left + ' 題未作答'); else toast('本節完成 👍');
+    showSections();
+  };
+  document.getElementById('ov').onclick = overview;
+}
+function goQ(p){ kickAnswers(); QN.pos = Math.max(0, Math.min(QN.sections[QN.sec].idx.length - 1, p)); renderQ(); }
+
+function overview(){
+  const s = QN.sections[QN.sec];
+  document.getElementById('modalBox').innerHTML = `<h3>${esc(s.type)}：題目總覽</h3><p style="color:var(--muted);font-size:14px;margin:0 0 12px">綠色＝已作答，點數字可跳到該題</p>
+    <div class="grid">${s.idx.map((qi, p) => `<button data-p="${p}" class="${isAns(QN.questions[qi]) ? 'ok' : ''} ${p === QN.pos ? 'cur' : ''}">${p + 1}</button>`).join('')}</div>
+    <button class="btn ghost" id="ovClose">關閉</button>`;
+  document.getElementById('modal').classList.add('show');
+  document.querySelectorAll('#modalBox [data-p]').forEach(b => b.onclick = () => { closeModal(); goQ(Number(b.dataset.p)); });
+  document.getElementById('ovClose').onclick = closeModal;
+}
+
+async function submitQ(){
+  const miss = missingList();
+  if (miss.length) { QN.showMissing = true; showSections(); toast('還有 ' + miss.length + ' 題未作答'); return; }
+  loading('確認答案已全部儲存…');
+  try { await flushAnswers(); } catch (e) { toast(e.message); return showSections(); }
+  showSections();
+  if (!(await ask('確定送出問卷？', '送出後就無法再修改。', '確定送出'))) return;
+  loading('送出中…');
+  try {
+    const r = await api('submit');
+    if (!r.submitted) { QN.showMissing = true; showSections(); toast('還有 ' + r.missing.length + ' 題未作答'); return; }
+    QN = null;
+    $app.innerHTML = `<div class="center"><div style="font-size:48px">🎉</div><h2 style="color:var(--ink)">問卷已送出</h2><p>謝謝你的填寫！</p><button class="btn sm" id="hm">回首頁</button></div>`;
+    document.getElementById('hm').onclick = showHome;
+  } catch (e) { toast(e.message); showSections(); }
+}
+
+function showMyAnswers(){
+  let h = bar('我的回答（' + QN.status + '）', true) + `<main>`;
+  h += QN.status === '作答中'
+    ? `<div class="notice">本期作答時間已截止，如需補填請聯絡人資。</div>`
+    : `<div class="notice ok">問卷已送出，以下為你的回答（無法修改）。</div>`;
+  if (QN.mResult) {
+    h += `<div class="sec" style="margin-top:4px">主管評核結果${QN.mgrName ? '（' + esc(QN.mgrName) + '）' : ''}</div>
+          <div class="period">可以對照你自己的評分，看看彼此的期望是否一致。</div>`;
+    h += answersHtml(QN.mResult).replace(/<div class="sec">.*?<\/div>/, '');
+    h += `<div class="sec" style="margin-top:28px;font-size:17px;color:var(--ink)">我的回答</div>`;
+    h += answersHtml(QN.questions);
+  } else {
+    h += answersHtml(QN.questions);
+  }
+  h += `</main>`;
+  $app.innerHTML = h; bindBack(showHome); window.scrollTo(0,0);
+}
+
+/* ======================= 題目輸入元件 ======================= */
+function inputHtml(q, id, readonly){
+  if (isScale(q) && q.max <= 10) {
+    const nums = []; for (let v = q.min; v <= q.max; v++) nums.push(v);
+    return `<div class="scale ${nums.length === 5 ? 'five' : ''}" id="${id}">${nums.map(v =>
+      `<button type="button" data-v="${v}" class="${String(q.value) === String(v) ? 'on' : ''}" ${readonly ? 'disabled' : ''}>${v}</button>`).join('')}</div>
+      <div class="ends"><span>${q.min} 分</span><span>${q.max} 分</span></div>`;
+  }
+  if (isScale(q)) {
+    return `<input class="in" id="${id}" type="number" inputmode="numeric" min="${q.min}" max="${q.max}" step="1"
+      placeholder="請輸入 ${q.min}–${q.max} 的整數" value="${esc(q.value)}" ${readonly ? 'disabled' : ''}>`;
+  }
+  return `<textarea class="in" id="${id}" maxlength="3000" placeholder="請在這裡輸入…" ${readonly ? 'disabled' : ''}>${esc(q.value)}</textarea>`;
+}
+/** onSet：更新本地值；onNow：立即存檔（評分）；onLater：延遲存檔（文字） */
+function wireInput(q, id, onSet, onNow, onLater){
+  const el = document.getElementById(id); if (!el) return;
+  if (el.classList.contains('scale')) {
+    el.querySelectorAll('button').forEach(b => b.onclick = () => {
+      el.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on');
+      onSet(Number(b.dataset.v)); if (onNow) onNow(); refreshProgress();
+    });
+  } else if (el.tagName === 'INPUT') {
+    el.onchange = () => {
+      const raw = el.value.trim();
+      if (raw === '') { onSet(''); if (onNow) onNow(); return; }
+      const v = Number(raw);
+      if (!Number.isInteger(v) || v < q.min || v > q.max) { toast('請輸入 ' + q.min + '–' + q.max + ' 的整數'); el.value = ''; onSet(''); return; }
+      onSet(v); if (onNow) onNow(); refreshProgress();
+    };
+  } else {
+    el.oninput = () => { onSet(el.value); if (onLater) onLater(); refreshProgress(); };
+  }
+}
+function refreshProgress(){
+  if (!QN || QN.sec === undefined || !document.getElementById('secMeta')) return;
+  const sec = QN.sections[QN.sec], t = sec.idx.length, d = secDone(sec);
+  document.getElementById('secBar').style.width = Math.round(d / t * 100) + '%';
+  const spans = document.querySelectorAll('#secMeta span'); if (spans[1]) spans[1].textContent = '本節已答 ' + d + '／' + t;
+}
+function answersHtml(list){
+  let h = '', lastType = '';
+  list.forEach(q => {
+    if (q.type !== lastType) { h += `<div class="sec">${esc(q.type)}</div>`; lastType = q.type; }
+    const v = q.value === '' || q.value === null || q.value === undefined
+      ? `<span style="color:var(--muted)">（未填）</span>`
+      : (isScale(q) ? `${esc(q.value)} <span style="font-size:13px;font-weight:400;color:var(--muted)">／${q.max} 分</span>` : nl(q.value));
+    h += `<div class="qa"><div class="q">${esc(q.id)}　${esc(q.text)}</div><div class="a ${isScale(q) ? 'score' : ''}">${v}</div></div>`;
+  });
+  return h;
+}
+
+/* ======================= 主管：部屬清單 ======================= */
+async function showMgrList(){
+  loading();
+  let d; try { d = await api('mgrList'); } catch (e) { return fatal(e.message); }
+  let h = bar('主管評核', true) + `<main>`;
+  if (d.locked) {
+    h += `<div class="notice">${esc(d.reason)}</div><button class="btn" id="goMine">前往填寫我的問卷</button>`;
+  } else {
+    if (!d.mgrOpen) h += `<div class="notice">主管評核將於 ${esc(d.mgrStart)} 開始。</div>`;
+    else h += `<div class="period">截止日：${esc(d.mgrEnd)}。評核流程：先評分（看不到員工問卷）→ 送出分數後查看問卷 → 填寫評語 → 完成評核。</div>`;
+    if (!d.items.length) h += `<div class="card"><p>目前沒有需要評核的部屬。</p></div>`;
+    d.items.forEach(it => {
+      const can = it.caseId && d.mgrOpen && ['待主管評核', '待總經理複核', '已完成'].includes(it.status);
+      h += `<div class="item ${can ? 'click' : ''}" ${can ? `data-case="${esc(it.caseId)}"` : ''}>
+              <div><div class="n">${esc(it.name)}</div><div class="s">${esc(it.empId)}${it.status === '作答中' ? '　進度 ' + esc(it.progress) : ''}</div></div>
+              <div>${badge(it.status)}${can ? ' ›' : ''}</div></div>`;
+    });
+  }
+  h += `</main>`;
+  $app.innerHTML = h; window.scrollTo(0,0); bindBack(showHome);
+  const gm = document.getElementById('goMine'); if (gm) gm.onclick = () => showQuestionnaire();
+  $app.querySelectorAll('[data-case]').forEach(el => el.onclick = () => showCase(el.dataset.case, 'mgr'));
+}
+
+/* ======================= 總經理：全員清單 ======================= */
+async function showGmList(){
+  loading();
+  let d; try { d = await api('gmList'); } catch (e) { return fatal(e.message); }
+  let h = bar('總經理複核與面談', true) + `<main><div class="period">複核截止：${esc(d.gmEnd)}　面談截止：${esc(d.interviewEnd)}</div>`;
+  const order = { '待總經理複核': 0, '待主管評核': 1, '作答中': 2, '未開始': 3, '已完成': 4 };
+  d.items.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9)).forEach(it => {
+    const can = it.caseId && ['待總經理複核', '已完成'].includes(it.status);
+    h += `<div class="item ${can ? 'click' : ''}" ${can ? `data-case="${esc(it.caseId)}"` : ''}>
+            <div><div class="n">${esc(it.name)}</div><div class="s">直屬主管：${esc(it.mgrName || '—')}${it.status === '作答中' ? '　進度 ' + esc(it.progress) : ''}</div></div>
+            <div>${badge(it.status)}${can ? ' ›' : ''}</div></div>`;
+  });
+  h += `</main>`;
+  $app.innerHTML = h; window.scrollTo(0,0); bindBack(showHome);
+  $app.querySelectorAll('[data-case]').forEach(el => el.onclick = () => showCase(el.dataset.case, 'gm'));
+}
+
+/* ======================= 單份考核（主管／總經理） ======================= */
+let CS = null;
+async function showCase(caseId, from){
+  loading();
+  try { CS = await api('reviewCase', { caseId }); } catch (e) { toast(e.message); return from === 'gm' ? showGmList() : showMgrList(); }
+  CS.from = from;
+  if (CS.stage === 'score') renderScore(); else renderReview();
+}
+const backToList = () => CS.from === 'gm' ? showGmList() : showMgrList();
+
+function draftKey(){ return 'mdraft-' + CS.caseId; }
+function loadDraft(){ try { return JSON.parse(localStorage.getItem(draftKey()) || '{}'); } catch (e) { return {}; } }
+function saveDraft(){ try { localStorage.setItem(draftKey(), JSON.stringify(CS.scores)); } catch (e) { /* 瀏覽器不支援就略過 */ } }
+function clearDraft(){ try { localStorage.removeItem(draftKey()); } catch (e) {} }
+
+/** 盲評：M 題全部（分數＋評語）先填完送出，送出後才看得到員工問卷 */
+function renderScore(){
+  CS.scores = CS.scores || loadDraft();
+  const isGm = CS.role === 'gm';
+  let h = bar('評核：' + CS.empName, true) + `<main>
+    <div class="notice ok"><b>盲評：請先完成以下 ${CS.questions.length} 題（${CS.questions.map(q => esc(q.id)).join('、')}）</b><br>
+    為了讓評核不受員工自評影響，送出後才會顯示員工的問卷內容。<b>送出後無法修改</b>${isGm ? '，接著請填寫面談紀錄。' : '，並直接送交總經理。'}<br>
+    評語會暫存在這支手機／電腦上，中途離開也不會遺失。</div>`;
+  CS.questions.forEach((q, k) => {
+    q.value = CS.scores[q.id] ?? '';
+    h += `<div class="card"><div class="chip">${esc(q.id)}</div><div class="qtext" style="font-size:17px">${esc(q.text)}</div>
+          ${q.hint ? `<div class="hint">${nl(q.hint)}</div>` : ''}${inputHtml(q, 'sc' + k)}</div>`;
+  });
+  h += `<button class="btn" id="scGo">${isGm ? '送出評核，查看員工問卷' : '送出評核，送交總經理'}</button></main>`;
+  $app.innerHTML = h; window.scrollTo(0,0); bindBack(backToList);
+  CS.questions.forEach((q, k) => wireInput(q, 'sc' + k,
+    v => { CS.scores[q.id] = v; saveDraft(); }, null, null));
+  document.getElementById('scGo').onclick = async () => {
+    const miss = CS.questions.filter(q => {
+      const v = CS.scores[q.id];
+      return v === undefined || v === null || String(v).trim() === '';
+    });
+    if (miss.length) return toast('請完成：' + miss.map(q => q.id).join('、'));
+    if (!(await ask('確定送出評核？', '送出後無法修改' + (isGm ? '。' : '，並直接送交總經理。'), '確定送出'))) return;
+    loading('送出中…');
+    try {
+      await api('submitMgrEval', { caseId: CS.caseId, answers: CS.scores });
+      clearDraft();
+      toast(isGm ? '評核已送出' : '已送交總經理');
+      CS.scores = null;
+      showCase(CS.caseId, CS.from);
+    } catch (e) { toast(e.message); renderScore(); }
+  };
+}
+
+function renderReview(){
+  let h = bar(CS.empName + '　' + CS.status, true) + `<main>`;
+  if (CS.role === 'mgr') h += `<div class="notice ok">你的評核已送出，以下內容僅供參考，無法修改。</div>`;
+  if (CS.role === 'gm' && CS.canComplete) h += `<div class="notice ok">請閱讀員工問卷與主管評核後，填寫最下方的面談紀錄與面談日期，再按「完成複核與面談」。<br><button class="btn sm" id="jumpM" style="margin-top:8px">直接跳到面談紀錄</button></div>`;
+  h += `<div class="sec" style="margin-top:4px">員工問卷</div>`;
+  if (CS.role === 'mgr') h += `<div class="period">「給主管的回饋」僅總經理可查看，不會顯示在這裡。</div>`;
+  h += answersHtml(CS.employeeAnswers);
+
+  h += `<div class="sec" id="mSec">主管評核</div>`;
+  CS.mQuestions.forEach((q, k) => {
+    if (q.editable) {
+      h += `<div class="card"><div class="chip">${esc(q.id)}</div><div class="qtext" style="font-size:17px">${esc(q.text)}</div>
+            ${q.hint ? `<div class="hint">${nl(q.hint)}</div>` : ''}${inputHtml(q, 'm' + k)}</div>`;
+    } else {
+      h += answersHtml([q]).replace(/<div class="sec">.*?<\/div>/, '');
+    }
+  });
+
+  if (CS.role === 'gm') {
+    h += `<div class="sec" id="gSec">面談紀錄</div>`;
+    CS.gQuestions.forEach((q, k) => {
+      if (q.editable) h += `<div class="card"><div class="chip">${esc(q.id)}</div><div class="qtext" style="font-size:17px">${esc(q.text)}</div>
+                            ${q.hint ? `<div class="hint">${nl(q.hint)}</div>` : ''}${inputHtml(q, 'g' + k)}</div>`;
+      else h += answersHtml([q]).replace(/<div class="sec">.*?<\/div>/, '');
+    });
+    const dv = (CS.interviewDate || '').replace(/\//g, '-');
+    h += CS.canComplete
+      ? `<label class="f">面談日期</label><input class="in" type="date" id="ivd" value="${esc(dv)}">`
+      : `<div class="qa"><div class="q">面談日期</div><div class="a">${esc(CS.interviewDate || '—')}</div></div>`;
+  }
+  h += `<div class="savestate" id="savestate"></div>`;
+  if (CS.canSign) h += `<button class="btn" id="sign">完成評核，送交總經理</button>`;
+  if (CS.role === 'gm' && CS.canComplete) h += `<button class="btn" id="done">完成複核與面談</button>`;
+  h += `</main>`;
+  $app.innerHTML = h; window.scrollTo(0,0); bindBack(backToList);
+  const jm = document.getElementById('jumpM'); if (jm) jm.onclick = () => document.getElementById('gSec').scrollIntoView({ behavior: 'smooth' });
+
+  CS.mQuestions.forEach((q, k) => { if (q.editable) wireInput(q, 'm' + k, v => { q.value = v; }, null, () => schedule('rv-' + q.id, () => api('saveReview', { caseId: CS.caseId, qid: q.id, value: q.value }))); });
+  if (CS.gQuestions) CS.gQuestions.forEach((q, k) => { if (q.editable) wireInput(q, 'g' + k, v => { q.value = v; }, null, () => schedule('rv-' + q.id, () => api('saveReview', { caseId: CS.caseId, qid: q.id, value: q.value }))); });
+
+  const sign = document.getElementById('sign');
+  if (sign) sign.onclick = async () => {
+    await flush();
+    const miss = CS.mQuestions.filter(q => !isAns(q));
+    if (miss.length) return toast('請完成：' + miss.map(q => q.id).join('、'));
+    if (!(await ask('完成評核？', '送出後將交由總經理複核，無法再修改。', '確定送出'))) return;
+    loading('送出中…');
+    try { const r = await api('mgrSign', { caseId: CS.caseId }); if (!r.signed) { toast('請完成：' + r.missing.join('、')); return showCase(CS.caseId, CS.from); } toast('已送交總經理'); showMgrList(); }
+    catch (e) { toast(e.message); showCase(CS.caseId, CS.from); }
+  };
+  const done = document.getElementById('done');
+  if (done) done.onclick = async () => {
+    await flush();
+    const d = document.getElementById('ivd').value;
+    if (!d) return toast('請填寫面談日期');
+    const miss = CS.gQuestions.concat(CS.isDirect ? CS.mQuestions : []).filter(q => !isAns(q));
+    if (miss.length) return toast('請完成：' + miss.map(q => q.id).join('、'));
+    if (!(await ask('完成複核與面談？', '完成後本份考核即結案，無法再修改。', '確定完成'))) return;
+    loading('送出中…');
+    try { const r = await api('gmComplete', { caseId: CS.caseId, interviewDate: d }); if (!r.completed) { toast('請完成：' + r.missing.join('、')); return showCase(CS.caseId, CS.from); } toast('已完成'); showGmList(); }
+    catch (e) { toast(e.message); showCase(CS.caseId, CS.from); }
+  };
+}
+</script>
+</body>
+</html>
