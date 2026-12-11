@@ -285,11 +285,61 @@ function renderHome(){
             <button class="btn ${ME.gmTodo ? '' : 'ghost'}" id="goGm">查看全員</button></div>`;
     }
   }
-  h += `</main>`;
+  h += `<button class="btn ghost" id="goHelp">📖 使用說明</button></main>`;
   $app.innerHTML = h; window.scrollTo(0,0);
+  document.getElementById('goHelp').onclick = showHelp;
   const q = document.getElementById('goQ'); if (q) q.onclick = () => showQuestionnaire();
   const m = document.getElementById('goMgr'); if (m) m.onclick = () => showMgrList();
   const g = document.getElementById('goGm'); if (g) g.onclick = () => showGmList();
+}
+
+
+/* ======================= 使用說明（依綁定身分顯示） ======================= */
+function helpSec(title, items){
+  return `<div class="sec">${esc(title)}</div><div class="card" style="padding:14px 18px"><ol style="margin:0;padding-left:20px">${items.map(t => `<li style="margin:6px 0">${t}</li>`).join('')}</ol></div>`;
+}
+function showHelp(){
+  VIEW = 'help';
+  const r = ME.roles || {};
+  let h = bar('使用說明', true) + `<main>`;
+  if (r.gm) {
+    h += helpSec('總經理複核與面談', [
+      '主管完成評核後，小幫手會傳送通知，點「前往複核」；或在首頁點「總經理複核與面談 → 查看全員」。清單會顯示全員目前的進度。',
+      '點選狀態為「待總經理複核」的員工。',
+      '若你是該員工的直屬主管，會先出現評核題目（M01–M06），完成並送出後才會顯示問卷內容；送出後無法修改。',
+      '閱讀員工問卷與主管評核，面談後在頁面下方填寫面談紀錄（G01、G02）與面談日期。面談紀錄會自動儲存，可以分次填寫。',
+      '按「完成複核與面談」，這份考核即結案，無法再修改。',
+      `複核與面談請於 ${esc((ME.period && ME.period.gmEnd) || '期限')} 前完成。`
+    ]);
+  } else {
+    h += helpSec('填寫問卷', [
+      '首頁「我的考核問卷」點「開始作答」，會看到五個分節：員工自評、發展規劃、同事互評、給主管的回饋、給公司的回饋，可依任何順序填寫。',
+      '點進分節後一題一頁作答，用「上一題」「下一題」切換；本節最後一題按「完成本節」回到分節選單。',
+      '每答一題都會自動儲存，可以分次完成；分節內可點「本節題目總覽」跳到任一題。',
+      '全部完成後，在分節選單最下方按「送出問卷」。有漏答時，系統會標出「未完成」的分節與題號。',
+      '送出後無法修改。主管完成評核後，會收到「查看結果」通知，可在首頁查看主管評核與自己的回答。',
+      `作答截止日：${esc((ME.period && ME.period.answerEnd) || '依公告')}。`
+    ]);
+    if (r.mgr) {
+      h += helpSec('主管評核（主管適用）', [
+        '須先送出自己的問卷，才能開始評核部屬。',
+        '部屬送出問卷後，小幫手會通知「前往評核」；或在首頁點「主管評核 → 查看部屬」。',
+        '點選「待主管評核」的部屬，先完成評核的全部題目（M01–M06，包含分數與評語）。為維持中立，這時還不會顯示部屬的問卷。',
+        '按「送出評核，送交總經理」。送出後無法修改，之後可查看部屬的問卷內容作為參考。',
+        '評語送出前會暫存在你正在使用的手機或電腦，換裝置則看不到暫存內容。',
+        `評核請於 ${esc((ME.period && ME.period.mgrEnd) || '期限')} 前完成。`
+      ]);
+    }
+  }
+  h += helpSec('開啟方式與疑難排解', [
+    '手機：在「全星國際-小幫手」聊天室點下方選單「考核問卷」。',
+    '電腦版 LINE：沒有選單，請在小幫手聊天室輸入「全星國際考核問卷」（需完整輸入），點回傳的連結。',
+    '頁面一直載入或畫面與說明不同：按右上角 ✕ 完全關閉後重新開啟。',
+    '更換手機或 LINE 帳號、需要補填，或有其他問題：請聯絡人資部。'
+  ]);
+  h += `</main>`;
+  $app.innerHTML = h; window.scrollTo(0,0);
+  bindBack(showHome, true);
 }
 
 /* ======================= 綁定 ======================= */
