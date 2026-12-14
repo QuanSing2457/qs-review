@@ -145,24 +145,50 @@ async function reauth(){
   else { try { liff.logout(); } catch (e) {} liff.login({ redirectUri: location.href }); }
   await new Promise(() => {}); // 等待頁面重新載入
 }
+/* 登入工作階段：每次有操作（打字、點選、捲動）就延長；超過 1 小時沒有任何操作才失效 */
+const SESS_KEY = 'qs-session';
+let lastReq = Date.now();
 async function api(action, data, opts){
   const keep = !!(opts && opts.keepalive);
-  if (!tokenFresh()) {
-    if (keep) throw new Error('登入憑證即將到期');   // 背景存檔時不跳轉，答案已暫存在本機
+  const session = sessionStorage.getItem(SESS_KEY) || '';
+  const idToken = tokenFresh() ? liff.getIDToken() : '';
+  if (!session && !idToken) {
+    if (keep) throw new Error('登入憑證已到期');   // 背景存檔時不跳轉，答案已暫存在本機
     await reauth();
   }
-  const body = JSON.stringify(Object.assign({ action, idToken: liff.getIDToken() }, data || {}));
+  const body = JSON.stringify(Object.assign({ action, idToken, session }, data || {}));
   let res;
+  lastReq = Date.now();
   try { res = await fetch(CONFIG.API_URL, { method: 'POST', body, keepalive: keep && body.length < 60000 }); }
   catch (e) { throw new Error('網路連線異常，請稍後再試'); }
   const j = await res.json();
   if (!j.ok) {
-    if (j.code === 'AUTH' && !keep) await reauth();
+    if (j.code === 'AUTH') { sessionStorage.removeItem(SESS_KEY); if (!keep) await reauth(); }
     const e = new Error(j.error || '發生錯誤'); e.code = j.code; throw e;
   }
+  if (j.session) sessionStorage.setItem(SESS_KEY, j.session);
   sessionStorage.removeItem('reauth');
   return j.data;
 }
+
+/* 有操作就延長工作階段：距離上次連線超過 10 分鐘時，送一次 ping */
+const IDLE_LIMIT = 60 * 60 * 1000;
+let lastAct = Date.now(), idleClosed = false;
+['input', 'click', 'keydown', 'touchstart', 'scroll'].forEach(ev => document.addEventListener(ev, () => {
+  lastAct = Date.now();
+  if (Date.now() - lastReq > 10 * 60 * 1000 && ME && ME.bound) api('ping').catch(() => {});
+}, { passive: true, capture: true }));
+/* 超過 1 小時沒有任何操作：先儲存，再關閉頁面 */
+setInterval(async () => {
+  if (idleClosed || Date.now() - lastAct < IDLE_LIMIT || !ME || !ME.bound) return;
+  idleClosed = true;
+  savePendingLocal();
+  try { kick(); kickAnswers(); } catch (e) {}
+  $app.innerHTML = `<div class="center"><div style="font-size:40px">⏸️</div><h2 style="color:var(--ink)">已閒置超過 1 小時</h2>
+    <p>為了安全，頁面即將關閉。已填寫的內容都已保存，重新開啟後可以接著填寫。</p>
+    <button class="btn sm" onclick="location.reload()">重新開啟</button></div>`;
+  if (liff.isInClient()) setTimeout(() => { try { liff.closeWindow(); } catch (e) {} }, 5000);
+}, 60 * 1000);
 
 /* ---------- 未儲存答案的本機備份（重新登入、斷線、關閉頁面時不遺失） ---------- */
 const PEND_KEY = 'qs-pending-answers';
@@ -442,7 +468,7 @@ function showSections(){
     <div class="meta"><span>截止日 ${esc(QN.answerEnd)}</span><span>全部已答 ${done}／${n}</span></div>
     <div class="progress"><i style="width:${Math.round(done / n * 100)}%"></i></div>`;
   if (QN.showMissing && done < n) h += `<div class="notice" style="margin-top:12px">還有 ${n - done} 題未作答，請完成標示「未完成」的分節後再送出。</div>`;
-  h += `<p class="period" style="margin-top:14px">請點選要填寫的分節。每一節都可以分次完成，答案會自動儲存。</p>`;
+  h += `<p class="period" style="margin-top:14px">請點選要填寫的分節。每一節都可以分次完成，答案會自動儲存。<br>超過 1 小時沒有任何操作，頁面會自動關閉，已填的內容不會遺失。</p>`;
   QN.sections.forEach((s, k) => {
     const d = secDone(s), t = s.idx.length;
     const st = d === t ? '<span class="badge done">已完成</span>'
@@ -733,4 +759,34 @@ function renderReview(){
   if (CS.role === 'gm' && CS.canComplete) h += `<button class="btn" id="done">完成複核與面談</button>`;
   h += `</main>`;
   $app.innerHTML = h; window.scrollTo(0,0); bindBack(backToList);
-  const jm = document.getElementById('jumpM'); if (jm) jm.o
+  const jm = document.getElementById('jumpM'); if (jm) jm.onclick = () => document.getElementById('gSec').scrollIntoView({ behavior: 'smooth' });
+
+  CS.mQuestions.forEach((q, k) => { if (q.editable) wireInput(q, 'm' + k, v => { q.value = v; }, null, () => schedule('rv-' + q.id, () => api('saveReview', { caseId: CS.caseId, qid: q.id, value: q.value }))); });
+  if (CS.gQuestions) CS.gQuestions.forEach((q, k) => { if (q.editable) wireInput(q, 'g' + k, v => { q.value = v; }, null, () => schedule('rv-' + q.id, () => api('saveReview', { caseId: CS.caseId, qid: q.id, value: q.value }))); });
+
+  const sign = document.getElementById('sign');
+  if (sign) sign.onclick = async () => {
+    await flush();
+    const miss = CS.mQuestions.filter(q => !isAns(q));
+    if (miss.length) return toast('請完成：' + miss.map(q => q.id).join('、'));
+    if (!(await ask('完成評核？', '送出後將交由總經理複核，無法再修改。', '確定送出'))) return;
+    loading('送出中…');
+    try { const r = await api('mgrSign', { caseId: CS.caseId }); if (!r.signed) { toast('請完成：' + r.missing.join('、')); return showCase(CS.caseId, CS.from); } toast('已送交總經理'); showMgrList(); }
+    catch (e) { toast(e.message); showCase(CS.caseId, CS.from); }
+  };
+  const done = document.getElementById('done');
+  if (done) done.onclick = async () => {
+    await flush();
+    const d = document.getElementById('ivd').value;
+    if (!d) return toast('請填寫面談日期');
+    const miss = CS.gQuestions.concat(CS.isDirect ? CS.mQuestions : []).filter(q => !isAns(q));
+    if (miss.length) return toast('請完成：' + miss.map(q => q.id).join('、'));
+    if (!(await ask('完成複核與面談？', '完成後本份考核即結案，無法再修改。', '確定完成'))) return;
+    loading('送出中…');
+    try { const r = await api('gmComplete', { caseId: CS.caseId, interviewDate: d }); if (!r.completed) { toast('請完成：' + r.missing.join('、')); return showCase(CS.caseId, CS.from); } toast('已完成'); showGmList(); }
+    catch (e) { toast(e.message); showCase(CS.caseId, CS.from); }
+  };
+}
+</script>
+</body>
+</html>
