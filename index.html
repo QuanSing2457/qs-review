@@ -131,22 +131,62 @@ function bindBack(fn, noWait){ const b = $app.querySelector('[data-back]'); if (
 
 /* ======================= API ======================= */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* LINE 的登入憑證有效時間有限；快到期或已過期時，先把未存的答案暫存在本機，再自動重新登入，回來後自動補存 */
+function tokenFresh(){
+  try { const d = liff.getDecodedIDToken(); return !d || !d.exp || d.exp * 1000 - Date.now() > 120000; }
+  catch (e) { return true; }
+}
+async function reauth(){
+  savePendingLocal();
+  const n = Number(sessionStorage.getItem('reauth') || 0);
+  if (n >= 3) throw new Error('登入已過期，請關閉頁面後重新開啟（已填的答案不會遺失）');
+  sessionStorage.setItem('reauth', n + 1);
+  if (liff.isInClient()) location.reload();
+  else { try { liff.logout(); } catch (e) {} liff.login({ redirectUri: location.href }); }
+  await new Promise(() => {}); // 等待頁面重新載入
+}
 async function api(action, data, opts){
+  const keep = !!(opts && opts.keepalive);
+  if (!tokenFresh()) {
+    if (keep) throw new Error('登入憑證即將到期');   // 背景存檔時不跳轉，答案已暫存在本機
+    await reauth();
+  }
   const body = JSON.stringify(Object.assign({ action, idToken: liff.getIDToken() }, data || {}));
-  const keepalive = !!(opts && opts.keepalive && body.length < 60000);
   let res;
-  try { res = await fetch(CONFIG.API_URL, { method: 'POST', body, keepalive }); }
+  try { res = await fetch(CONFIG.API_URL, { method: 'POST', body, keepalive: keep && body.length < 60000 }); }
   catch (e) { throw new Error('網路連線異常，請稍後再試'); }
   const j = await res.json();
   if (!j.ok) {
-    if (j.code === 'AUTH') {
-      const n = Number(sessionStorage.getItem('reauth') || 0);
-      if (n < 2) { sessionStorage.setItem('reauth', n + 1); if (liff.isInClient()) location.reload(); else liff.login({ redirectUri: location.href }); }
-    }
+    if (j.code === 'AUTH' && !keep) await reauth();
     const e = new Error(j.error || '發生錯誤'); e.code = j.code; throw e;
   }
   sessionStorage.removeItem('reauth');
   return j.data;
+}
+
+/* ---------- 未儲存答案的本機備份（重新登入、斷線、關閉頁面時不遺失） ---------- */
+const PEND_KEY = 'qs-pending-answers';
+const UNSAVED = new Map();
+function savePendingLocal(){
+  try {
+    if (!QN || !UNSAVED.size) return;
+    localStorage.setItem(PEND_KEY, JSON.stringify({ caseId: QN.caseId, items: Object.fromEntries(UNSAVED), t: Date.now() }));
+  } catch (e) { /* 瀏覽器不支援就略過 */ }
+}
+function clearPendingLocal(){ try { localStorage.removeItem(PEND_KEY); } catch (e) {} }
+/** 載入問卷後，把上次沒存到的答案補回並送出 */
+function restorePending(){
+  try {
+    const raw = localStorage.getItem(PEND_KEY); if (!raw || !QN || !QN.editable) return;
+    const p = JSON.parse(raw);
+    if (p.caseId !== QN.caseId || Date.now() - p.t > 7 * 864e5) { clearPendingLocal(); return; }
+    let n = 0;
+    Object.entries(p.items || {}).forEach(([qid, v]) => {
+      const q = QN.questions.find(x => x.id === qid);
+      if (q) { q.value = v; UNSAVED.set(qid, v); DIRTY.set(qid, v); n++; }
+    });
+    if (n) { runSave(); toast('已恢復 ' + n + ' 題尚未儲存的答案'); } else clearPendingLocal();
+  } catch (e) { clearPendingLocal(); }
 }
 
 /* ---------- 員工問卷：批次背景存檔 ----------
@@ -158,6 +198,7 @@ function setSave(t){ const el = document.getElementById('savestate'); if (el) el
 function saveLabel(){ return (saving || DIRTY.size || inflight) ? '儲存中…' : ''; }
 function markDirty(qid, value, delay){
   DIRTY.set(qid, value);
+  UNSAVED.set(qid, value); savePendingLocal();
   clearTimeout(saveTimer);
   setSave(delay ? '輸入中…' : '儲存中…');
   saveTimer = setTimeout(() => runSave(), delay || 0);
@@ -169,9 +210,10 @@ async function runSave(keep){
     while (DIRTY.size) {
       const items = [...DIRTY].map(([qid, value]) => ({ qid, value }));
       DIRTY.clear(); setSave('儲存中…');
-      try { await api('saveAnswers', { items }, { keepalive: keep }); }
+      const done = () => { items.forEach(it => { if (UNSAVED.get(it.qid) === it.value) UNSAVED.delete(it.qid); }); if (!UNSAVED.size) clearPendingLocal(); else savePendingLocal(); };
+      try { await api('saveAnswers', { items }, { keepalive: keep }); done(); }
       catch (e) {
-        try { await sleep(800); await api('saveAnswers', { items }); }
+        try { if (keep) throw e; await sleep(800); await api('saveAnswers', { items }); done(); }
         catch (e2) {
           items.forEach(it => { if (!DIRTY.has(it.qid)) DIRTY.set(it.qid, it.value); });
           setSave('⚠️ 儲存失敗，稍後自動重試');
@@ -247,7 +289,7 @@ async function showHome(){
   if (ME && ME.bound) renderHome(); else loading('讀取資料中…');
   try { ME = await api('me'); } catch (e) { if (VIEW === 'home' && !$app.querySelector('header.top')) fatal(e.message); return; }
   if (!ME.bound) return showBind();
-  if (ME.qn && (!QN || QN.caseId !== ME.qn.caseId || !QN.editable)) QN = ME.qn;
+  if (ME.qn && (!QN || QN.caseId !== ME.qn.caseId || !QN.editable)) { QN = ME.qn; restorePending(); }
   if (VIEW === 'home') renderHome();
 }
 function renderHome(){
@@ -382,7 +424,7 @@ function sectionsOf(qs){
 async function showQuestionnaire(){
   if (!QN || !QN.editable) {
     loading();
-    try { QN = await api('getQuestionnaire'); } catch (e) { return fatal(e.message); }
+    try { QN = await api('getQuestionnaire'); restorePending(); } catch (e) { return fatal(e.message); }
   }
   if (!QN.editable) return showMyAnswers();
   QN.sections = sectionsOf(QN.questions);
@@ -691,34 +733,4 @@ function renderReview(){
   if (CS.role === 'gm' && CS.canComplete) h += `<button class="btn" id="done">完成複核與面談</button>`;
   h += `</main>`;
   $app.innerHTML = h; window.scrollTo(0,0); bindBack(backToList);
-  const jm = document.getElementById('jumpM'); if (jm) jm.onclick = () => document.getElementById('gSec').scrollIntoView({ behavior: 'smooth' });
-
-  CS.mQuestions.forEach((q, k) => { if (q.editable) wireInput(q, 'm' + k, v => { q.value = v; }, null, () => schedule('rv-' + q.id, () => api('saveReview', { caseId: CS.caseId, qid: q.id, value: q.value }))); });
-  if (CS.gQuestions) CS.gQuestions.forEach((q, k) => { if (q.editable) wireInput(q, 'g' + k, v => { q.value = v; }, null, () => schedule('rv-' + q.id, () => api('saveReview', { caseId: CS.caseId, qid: q.id, value: q.value }))); });
-
-  const sign = document.getElementById('sign');
-  if (sign) sign.onclick = async () => {
-    await flush();
-    const miss = CS.mQuestions.filter(q => !isAns(q));
-    if (miss.length) return toast('請完成：' + miss.map(q => q.id).join('、'));
-    if (!(await ask('完成評核？', '送出後將交由總經理複核，無法再修改。', '確定送出'))) return;
-    loading('送出中…');
-    try { const r = await api('mgrSign', { caseId: CS.caseId }); if (!r.signed) { toast('請完成：' + r.missing.join('、')); return showCase(CS.caseId, CS.from); } toast('已送交總經理'); showMgrList(); }
-    catch (e) { toast(e.message); showCase(CS.caseId, CS.from); }
-  };
-  const done = document.getElementById('done');
-  if (done) done.onclick = async () => {
-    await flush();
-    const d = document.getElementById('ivd').value;
-    if (!d) return toast('請填寫面談日期');
-    const miss = CS.gQuestions.concat(CS.isDirect ? CS.mQuestions : []).filter(q => !isAns(q));
-    if (miss.length) return toast('請完成：' + miss.map(q => q.id).join('、'));
-    if (!(await ask('完成複核與面談？', '完成後本份考核即結案，無法再修改。', '確定完成'))) return;
-    loading('送出中…');
-    try { const r = await api('gmComplete', { caseId: CS.caseId, interviewDate: d }); if (!r.completed) { toast('請完成：' + r.missing.join('、')); return showCase(CS.caseId, CS.from); } toast('已完成'); showGmList(); }
-    catch (e) { toast(e.message); showCase(CS.caseId, CS.from); }
-  };
-}
-</script>
-</body>
-</html>
+  const jm = document.getElementById('jumpM'); if (jm) jm.o
